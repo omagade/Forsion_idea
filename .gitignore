@@ -71,3 +71,6 @@ Thumbs.db
 /tangu-agent/ui/
 # 引擎 npm 热更新包的暂存与产物(tangu-agent/scripts/pack-engine.mjs)
 .engine-pack/
+
+# Local agent instructions — never commit
+/AGENTS.md
