@@ -52,9 +52,16 @@ export function defaultWorkspaceDir(): string {
 /** 每通道专属工作区目录名(微信沿用历史 webot;桌面侧栏按 project_path 归组)。 */
 export const CHANNEL_DIR_NAME: Record<BuiltinChannelKind, string> = { wechat: 'webot', telegram: 'tgbot', qq: 'qqbot' };
 
+/** 通道设置里显式指定的工作区目录（channels.<kind>.workspaceDir）；只接受绝对路径，缺省回落到默认通道目录。 */
+export function channelWorkspaceOverride(kind: ChannelKind): string | undefined {
+  const raw = ((getRawSection('channels') as any) || {})[kind];
+  const v = raw && typeof raw.workspaceDir === 'string' ? raw.workspaceDir.trim() : '';
+  return v && path.isAbsolute(v) ? path.normalize(v) : undefined;
+}
+
 /** 插件通道的目录名 = `<kind>bot`(kind 已由 hub 校验为 `[a-z0-9-]`)。 */
 export function channelWorkspaceDir(kind: ChannelKind): string {
-  return path.join(defaultWorkspaceDir(), Object.hasOwn(CHANNEL_DIR_NAME, kind) ? CHANNEL_DIR_NAME[kind as BuiltinChannelKind] : `${kind}bot`);
+  return channelWorkspaceOverride(kind) ?? path.join(defaultWorkspaceDir(), Object.hasOwn(CHANNEL_DIR_NAME, kind) ? CHANNEL_DIR_NAME[kind as BuiltinChannelKind] : `${kind}bot`);
 }
 
 function normForward(v: any): ChannelSettings['inboxForward'] {
@@ -76,6 +83,7 @@ export function channelSettings(kind: ChannelKind): ChannelSettings {
     ttsVoice: str(raw.ttsVoice),
     // 默认「替我批准」(auto-edit) —— 全端默认统一到这一档,通道不再比桌面更保守。
     approvalMode: normApproval(raw.approvalMode, legacy ? legacy.approvalMode : 'auto-edit'),
+    workspaceDir: channelWorkspaceOverride(kind),
     inboxForward: normForward(raw.inboxForward),
     locale: raw.locale === 'zh' || raw.locale === 'en' ? raw.locale : undefined,
     botToken: str(raw.botToken) || undefined,

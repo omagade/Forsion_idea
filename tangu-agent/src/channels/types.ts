@@ -86,6 +86,8 @@ export interface ChannelSettings {
   ttsVoice: string;
   /** 通道 run 的审批档。改设置即同步到该通道全部绑定(见 ChannelService.syncApprovalMode);通道里只能看不能改。 */
   approvalMode: ApprovalMode;
+  /** 该通道专用工作区；绝对路径时覆盖默认的 `<defaultWorkspace>/<kind>bot` 目录。 */
+  workspaceDir?: string;
   /** 通道回复语言(缺省 = 自动:TANGU_LANG / 系统语言 / 平台缺省,见 messages.resolveChannelLocale)。 */
   locale?: 'zh' | 'en';
   /** 收件箱转发:senders='all' 或 [agent slug|'system'|'server']。与 Channel Session 相互独立。 */

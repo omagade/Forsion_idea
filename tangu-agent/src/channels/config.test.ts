@@ -5,6 +5,7 @@
  * 另钉 channelHasCredentials 与驱动 start 的早退条件同口径(凭据清空 → hub 走完全停止)。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import path from 'node:path';
 
 const state = vi.hoisted(() => ({ sections: {} as Record<string, any> }));
 vi.mock('../core/config.js', () => ({
@@ -13,7 +14,7 @@ vi.mock('../core/config.js', () => ({
 }));
 vi.mock('../core/tanguHome.js', () => ({ tanguHome: () => '/tmp/tangu-home' }));
 
-import { channelHasCredentials, channelSettings, normApproval, saveChannelSettings } from './config.js';
+import { channelHasCredentials, channelSettings, channelWorkspaceDir, channelWorkspaceOverride, defaultWorkspaceDir, normApproval, saveChannelSettings } from './config.js';
 
 const ENV_KEYS = ['TANGU_WECHAT_REMOTE_APPROVAL_MODE', 'TANGU_WECHAT_ENABLED'] as const;
 const savedEnv: Record<string, string | undefined> = {};
@@ -66,6 +67,24 @@ describe('channelSettings().approvalMode', () => {
 
   it('写回后读到的也是归一值', () => {
     expect(saveChannelSettings('qq', { approvalMode: 'read-only' as any }).approvalMode).toBe('readonly');
+  });
+});
+
+describe('channelWorkspaceDir', () => {
+  it('channels.<kind>.workspaceDir 的绝对路径覆盖默认通道目录', () => {
+    const custom = path.resolve('custom-workspace');
+    state.sections.channels = { qq: { workspaceDir: `  ${custom}  ` } };
+    expect(channelWorkspaceOverride('qq')).toBe(custom);
+    expect(channelSettings('qq').workspaceDir).toBe(custom);
+    expect(channelWorkspaceDir('qq')).toBe(custom);
+  });
+
+  it('相对路径 / 空白 / 缺省回落默认的 <workspace>/<kind>bot', () => {
+    const base = defaultWorkspaceDir();
+    state.sections.channels = { qq: { workspaceDir: 'relative/path' }, telegram: { workspaceDir: '   ' } };
+    expect(channelWorkspaceDir('qq')).toBe(path.join(base, 'qqbot'));
+    expect(channelWorkspaceDir('telegram')).toBe(path.join(base, 'tgbot'));
+    expect(channelWorkspaceDir('wechat')).toBe(path.join(base, 'webot'));
   });
 });
 
