@@ -609,7 +609,9 @@ export class ChannelService {
     const profile = deps().profile;
     const mid = modelId || st.modelId || profile.defaultModelId || '';
     const id = uuidv4();
-    await deps().state.autoCreateSession({ id, userId, appId: profile.appId, title: title || this.opts.sessionTitle, modelId: mid });
+    // 新通道会话用空标题(占位):自动起标题只改占位标题;若这里直接写通道名(如 QQ)，会被误当成用户已命名的标题。
+    // 通道自己的会话列表仍用 r.title || this.opts.sessionTitle 回退显示通道名。
+    await deps().state.autoCreateSession({ id, userId, appId: profile.appId, title: title || '', modelId: mid });
     // project_path 让桌面侧栏把它归入通道工作区组;cwd 让 host 执行有真实工作目录。
     // peer 会话 projectless:项目记忆按 project_path 算,不关的话 A 记下的项目事实会进 B 的上下文。
     await query(`UPDATE chat_sessions SET project_path = ?${peer ? ', projectless = TRUE' : ''} WHERE id = ?`, [ws, id]);

@@ -238,7 +238,8 @@ export async function onCloudRunDone(runId: string): Promise<void> {
     const round = cursor.rounds;
     if (round < 1) return;
     if ((lastRound.get(sessionId) || 0) >= round) return;
-    const titleMaybe = user.autoTitle && !s.title_manual && round <= TITLE_MAX_ROUND;
+    // 占位标题超过第 3 轮也可以补起（旧通道默认名 QQ / 空标题）；是否已起过与占位判定在 titleFromUserWords 内。
+    const titleMaybe = user.autoTitle && !s.title_manual;
     const fillDue = user.fillIn && fillInDue(cursor, user.everyRounds);
     if (!titleMaybe && !fillDue) return;
     if (busySessions.has(sessionId) || busySessions.size >= MAX_CONCURRENT) return;
@@ -308,7 +309,7 @@ async function titleFromUserWords(row: { id: string; user_id: string; title: any
   }
   const current = String(row.title || '');
   if (!turns.length || !isPlaceholderTitle(current, turns[0].text)) return;
-  const used = turns.slice(0, TITLE_MAX_ROUND);
+  const used = turns.length > TITLE_MAX_ROUND ? turns.slice(-TITLE_MAX_ROUND) : turns.slice(0, TITLE_MAX_ROUND);
   const words = used.map((t) => t.text).join('\n');
   if (words.replace(/\s+/g, '').length < TITLE_MIN_CHARS && round < TITLE_MAX_ROUND) return; // 太短 / 只有附件:等下一句
   const wantEmoji = autoEmoji && !row.emoji && !row.emoji_manual;

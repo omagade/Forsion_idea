@@ -389,11 +389,13 @@ const TITLE_SYSTEM_WITH_ICON =
   'Output JSON only — no code fences, no extra text.';
 const cleanTitle = (s: unknown): string => String(s || '').trim().replace(/^["'《「]+|["'》」]+$/g, '').slice(0, 60);
 const squash = (s: unknown): string => String(s || '').replace(/\s+/g, ' ').trim();
+/** 旧版通道建会话时把通道名写成了标题；这些标题与 New Chat 一样只是占位，不是用户命名的标题。 */
+const LEGACY_CHANNEL_PLACEHOLDER_TITLES = new Set(['QQ', 'Telegram', 'WeChat Remote']);
 
-/** 标题还是占位:空、New Chat,或是第一句的开头(前端发出第一句后写的「原话前 30 字」、建会话时的前 60 / 80 字)。 */
+/** 标题还是占位:空、New Chat、旧版通道默认名,或是第一句的开头(前端发出第一句后写的「原话前 30 字」、建会话时的前 60 / 80 字)。 */
 export function isPlaceholderTitle(title: unknown, firstUserText: string): boolean {
   const t = squash(title);
-  if (!t || t === 'New Chat') return true;
+  if (!t || t === 'New Chat' || LEGACY_CHANNEL_PLACEHOLDER_TITLES.has(t)) return true;
   const first = squash(firstUserText);
   return !!first && first.startsWith(t);
 }
@@ -435,10 +437,12 @@ export function onUserRunStart(sessionId: string, userId: string, message: strin
     if (!turns.length && message.trim()) turns.push({ text: message.trim(), files: [] }); // 本轮的 run 行还没读到(极少)
     // 第几句按用户发的话数(含本轮),不按完成的 run 数:子会话回报 / 会话消息这些机器轮不占「最多等到第 3 句」的名额
     const round = Math.max(1, turns.length);
-    if (round > TITLE_MAX_ROUND) return;
     const current = String(s.title || '');
+    // 占位标题不因超过第 3 句而永久失去起标题机会：通道/旧会话重置成 QQ 或空标题后，
+    // 下一次用户发言也能补起。是否已经起过由上面的 title_updated 日志拦截，不重复改已命名的标题。
     if (!isPlaceholderTitle(current, turns[0]?.text || message)) return;
-    const used = turns.slice(0, TITLE_MAX_ROUND);
+    // 正常新会话前 3 句就起；占位标题没来得及起的旧会话，下一次发言用最近 3 句反映当前主题。
+    const used = turns.length > TITLE_MAX_ROUND ? turns.slice(-TITLE_MAX_ROUND) : turns.slice(0, TITLE_MAX_ROUND);
     const words = used.map((t) => t.text).join('\n');
     const hasFiles = used.some((t) => t.files.length);
     // 第一句太短 / 只有附件:先留占位,等下一句;到第 3 句还这样就用手上有的(附件只用文件名)

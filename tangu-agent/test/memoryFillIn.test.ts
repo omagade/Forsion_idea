@@ -4,7 +4,7 @@
  *   ② 摘要按总轮数自己的节奏,不被补记的从头数带偏;同一轮都到点 = 一次调用;
  *   ③ 补记 / 摘要的模型调用一律 muse/(后台额度),哪怕起它的 run 是 desktop/;后台额度用完 → 补记停、不落标记,标题照起;
  *      卜算子总开关关着补记照跑;分身不补记;
- *   ④ 起标题只看用户发的话(不读回复、不读 /branch 继承的旧消息),太短等下一句,失败下一轮再试,最多到第 3 句,起过就不再起。
+ *   ④ 起标题只看用户发的话(不读回复、不读 /branch 继承的旧消息),太短等下一句,失败下一轮再试;占位标题超过前 3 句也可补起,起过就不再起。
  * 真 SQLite(内存)+ TANGU_HOME 临时目录 + 脚本化模型。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -326,7 +326,7 @@ describe('④ 起标题:只看用户发的话', () => {
     expect(titleCalls()[0].text).toContain('lecture-7.pdf');
   });
 
-  it('失败 → 下一轮再试(仍只看用户的话);起过就不再起;第 4 轮起不再试', async () => {
+  it('失败 → 下一轮再试(仍只看用户的话);起过就不再起;占位标题第 4 轮仍可补起', async () => {
     titleFails = 1;
     const r1 = await startRound({ message: '帮我复习量子力学里的升降算符' });
     expect(await startTitle('帮我复习量子力学里的升降算符')).toBeNull();
@@ -340,7 +340,7 @@ describe('④ 起标题:只看用户发的话', () => {
     expect(await startTitle('再来一题')).toBeNull();
     expect(titleCalls()).toHaveLength(2);
 
-    // 另一个会话:一直失败,到第 4 句就不再花 AI 额度
+    // 另一个会话:前 3 句都失败,第 4 句占位标题仍可补起(旧通道会话重置成 QQ / 空标题后也能恢复自动命名)
     await query(`INSERT INTO chat_sessions (id, user_id, app_id, title, model_id, kind) VALUES ('T', ?, 'tangu', 'New Chat', 'm1', 'user')`, [USER]);
     titleFails = 99;
     for (const m of ['第一句话说得比较长一点', '第二句', '第三句']) {
@@ -349,9 +349,10 @@ describe('④ 起标题:只看用户发的话', () => {
       await finishRound(r, 'done', 'T');
     }
     const before = titleCalls().length;
+    titleFails = 0;
     await startRound({ message: '第四句', session: 'T' });
-    expect(await startTitle('第四句', 'T')).toBeNull();
-    expect(titleCalls().length).toBe(before);
+    expect(await startTitle('第四句', 'T')).toBe('复习升降算符');
+    expect(titleCalls().length).toBe(before + 1);
   });
 
   it('/branch 出来的会话:用分支里用户发的第一句,不读继承来的旧消息', async () => {
@@ -395,6 +396,9 @@ describe('④ 起标题:只看用户发的话', () => {
     expect((await userTurns('S')).map((t) => t.text)).toEqual(['真正的用户第一句']);
     expect(isPlaceholderTitle('真正的用户第一', '真正的用户第一句')).toBe(true);
     expect(isPlaceholderTitle('New Chat', 'x')).toBe(true);
+    expect(isPlaceholderTitle('QQ', '帮我看看这些想法')).toBe(true);
+    expect(isPlaceholderTitle('Telegram', 'x')).toBe(true);
+    expect(isPlaceholderTitle('WeChat Remote', 'x')).toBe(true);
     expect(isPlaceholderTitle('复习升降算符', '帮我复习量子力学里的升降算符')).toBe(false);
   });
 });
